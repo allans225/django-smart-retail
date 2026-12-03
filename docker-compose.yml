@@ -1,7 +1,7 @@
 services:
   djangoapp:
     container_name: djangoapp
-    platform: linux/amd64  # <--- Força a arquitetura Intel/AMD
+    platform: linux/amd64
     build:
       context: .
     ports:

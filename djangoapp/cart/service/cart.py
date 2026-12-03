@@ -17,14 +17,15 @@ class CartService:
     @staticmethod
     def data_normalization(data):
         """Normaliza os dados do item do carrinho, garantindo que sejam extraídos de forma segura e consistente."""
-        qty = data['qty'] if isinstance(data, dict) else int(data)
-        selected = data.get('selected', True) if isinstance(data, dict) else True
-        price = Decimal(str(data.get('price', '0.00'))) if isinstance(data, dict) else Decimal('0.00')
-        total_price = Decimal(str(data.get('total_price', '0.00'))) if isinstance(data, dict) else Decimal('0.00')
-        product_name = data.get('product_name', '') if isinstance(data, dict) else ''
-        variation_name = data.get('variation_name', '') if isinstance(data, dict) else ''
-
-        return qty, selected, price, total_price, product_name, variation_name
+        normalized_data = {
+            'qty': data['qty'] if isinstance(data, dict) else int(data),
+            'selected': data.get('selected', True) if isinstance(data, dict) else True,
+            'price': Decimal(str(data.get('price', '0.00'))) if isinstance(data, dict) else Decimal('0.00'),
+            'total_price': Decimal(str(data.get('total_price', '0.00'))) if isinstance(data, dict) else Decimal('0.00'),
+            'product_name': data.get('product_name', '') if isinstance(data, dict) else '',
+            'variation_name': data.get('variation_name', '') if isinstance(data, dict) else ''
+        }
+        return normalized_data
 
     @classmethod
     def get_cart_items_count(cls, cart_entity):
@@ -32,7 +33,7 @@ class CartService:
         if not cart_entity or not cart_entity.items:
             return 0
         # Somamos as quantidades de cada item, garantindo que sejam dicionários válidos com a chave 'qty'.
-        return sum(cls.data_normalization(data)[0] for data in cart_entity.items.values())
+        return sum(cls.data_normalization(data)['qty'] for data in cart_entity.items.values())
 
     @classmethod
     def get_full_calculations(cls, cart_entity, db_variations):
@@ -46,11 +47,13 @@ class CartService:
             'grand_total': Decimal('0.00'),
         }
 
+        # Iteramos sobre os itens do carrinho, normalizando os dados e calculando os totais com base na seleção e quantidade.
         for variation_id, data in cart_entity.items.items():
             item = items_dict.get(str(variation_id))
             if not item: continue
 
-            qty, selected, _, _, _, _ = cls.data_normalization(data)
+            qty = cls.data_normalization(data)['qty']
+            selected = cls.data_normalization(data)['selected']
 
             totals['total_items_count'] += qty # Soma todos os itens da sessão para a badge, selecionados ou não
 
@@ -121,7 +124,9 @@ class CartService:
                 continue
             
             # Normalizando dados do item do carrinho para comparação e atualização
-            item_qty, _, _, _, product_name, variation_name = cls.data_normalization(data)
+            item_qty = cls.data_normalization(data)['qty']
+            product_name = cls.data_normalization(data)['product_name']
+            variation_name = cls.data_normalization(data)['variation_name']
 
             # Atualizamos os nomes do produto e variação para garantir que estejam sempre sincronizados com o banco de dados.
             cart[id]['product_name'] = db_item.product.name if product_name != db_item.product.name else product_name

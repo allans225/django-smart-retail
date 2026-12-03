@@ -23,7 +23,10 @@ class DetailProduct(DetailView):
     template_name = 'product/detail.html'
     context_object_name = 'product'
     slug_url_kwarg = 'slug'
-    
+
+""" 
+    Cart functionality views: Add, Remove, Update Quantity, Update Selection, and Cart Detail.
+""" 
 class CartDetailView(View):
     def get(self, request, *args, **kwargs):
         cart = CartService.get_cart_instance(request)
@@ -34,7 +37,9 @@ class CartDetailView(View):
         
         cart_items = []
         for variation in variations:
-            quantity, is_selected, _, _, _, _ = CartService.data_normalization(cart.items.get(str(variation.id), {}))
+            quantity = CartService.data_normalization(cart.items.get(str(variation.id), {}))['qty']
+            is_selected = CartService.data_normalization(cart.items.get(str(variation.id), {}))['selected']
+    
             cart_items.append({
                 'variation': variation,
                 'quantity': quantity,

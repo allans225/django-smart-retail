@@ -1,6 +1,27 @@
 from django.contrib import admin
 from django.utils.safestring import mark_safe
-from .models import Order, OrderItem
+from .models import Order, OrderItem, ShippingTable
+
+@admin.register(ShippingTable)
+class ShippingTableAdmin(admin.ModelAdmin):
+    list_display = (
+        "region",
+        "cep_start",
+        "cep_end",
+        "weight_limit",
+        "base_price",
+        "additional_price_per_kg",
+        "estimated_delivery_days",
+    )
+    list_editable = (
+        "weight_limit",
+        "base_price",
+        "additional_price_per_kg",
+        "estimated_delivery_days",
+    )
+    search_fields = ("region", "cep_start", "cep_end")
+    list_filter = ("estimated_delivery_days",)
+    ordering = ("cep_start", "cep_end")
 
 class OrderItemInline(admin.TabularInline):
     model = OrderItem

@@ -23,7 +23,8 @@ class VariationInline(admin.StackedInline):
     # Melhor organização dos campos da variação para leitura e edição mais fácil
     fields = [
         ('name', 'sku'), 
-        ('price', 'promotional_price', 'stock')
+        ('price', 'promotional_price', 'stock'),
+        ('weight', 'length', 'height', 'width')
     ]
 
 class ProductAdmin(admin.ModelAdmin):

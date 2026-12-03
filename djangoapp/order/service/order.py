@@ -6,9 +6,10 @@ class OrderService:
     def _instantiate_order(cls, user, cart_totals):
         order = Order.objects.create(
             user=user,
+            subtotal=cart_totals['cart_subtotal'],
+            discount_amount=cart_totals['total_discount'],
             total=cart_totals['grand_total'],
             total_items=cart_totals['selected_items_count'],
-            status='C' # Criado
         )
         return order
 

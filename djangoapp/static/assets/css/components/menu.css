@@ -1,6 +1,6 @@
 /* container centralizado para header e footer */
 .main-header, .main-footer {
-    max-width: var(--max-header-width);
+    max-width: auto;
     margin: 0 auto;
 }
 

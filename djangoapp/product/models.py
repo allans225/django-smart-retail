@@ -1,6 +1,6 @@
 from django.db import models
 from django.urls import reverse
-
+from decimal import Decimal, ROUND_HALF_UP
 from utils import generate
 from utils.files import get_file_path
 
@@ -91,6 +91,10 @@ class Variation(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Preço")
     promotional_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Preço Promocional")
     stock = models.PositiveIntegerField(default=1, verbose_name="Estoque")
+    weight = models.DecimalField(max_digits=10, decimal_places=3, default=0.000, verbose_name="Peso (kg)")
+    length = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Comprimento (cm)")
+    height = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Altura (cm)")
+    width = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Largura (cm)")
     sku = models.CharField(
         max_length=50,
         unique=True,
@@ -104,6 +108,17 @@ class Variation(models.Model):
 
     def __str__(self):
         return self.name or f"Variação de {self.product.name}"
+
+
+    @property
+    def volumetric_weight(self) -> Decimal:
+        """Calcula o peso volumétrico (em kg) a partir das dimensões em cm."""
+        if not (self.length and self.height and self.width):
+            return Decimal("0.000")
+
+        cubic_factor = Decimal("6000")
+        raw_weight = (Decimal(str(self.length)) * Decimal(str(self.height)) * Decimal(str(self.width))) / cubic_factor
+        return raw_weight.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
     
     def get_price(self):
         if self.promotional_price and self.promotional_price < self.price:

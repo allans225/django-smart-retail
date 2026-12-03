@@ -20,7 +20,6 @@ def validate_cep(cep):
     
     # Bloquear sequências óbvias (ex: 00000000)
     if cep == cep[0] * 8:
-        
         return False
 
     return True

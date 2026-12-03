@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from utils.validator import cep
 
 class Order(models.Model):
     class Meta:
@@ -63,4 +64,51 @@ class OrderItem(models.Model):
 
     def get_total_price(self):
         return self.price * self.quantity
-    
+
+class ShippingTable(models.Model):
+    """
+        Matriz de frete estática baseada em faixas de CEP e limites de peso e volume.
+    """
+    region = models.CharField(max_length=100, blank=True, null=True, verbose_name="Nome da Região")
+    cep_start = models.CharField(max_length=8, verbose_name="CEP Inicial")
+    cep_end = models.CharField(max_length=8, verbose_name="CEP Final")
+    weight_limit = models.DecimalField(max_digits=10, decimal_places=3, verbose_name="Limite de Peso (kg)")
+    base_price = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Preço Base (R$)")
+    additional_price_per_kg = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Preço Adicional por Kg (R$)")
+    estimated_delivery_days = models.PositiveIntegerField(verbose_name="Prazo Estimado de Entrega (dias úteis)")
+
+    class Meta:
+        verbose_name = "Tabela de Frete"
+        verbose_name_plural = "Tabelas de Frete"
+        indexes = [
+            models.Index(fields=['cep_start', 'cep_end']),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        cleaned_start = clean_data(self.cep_start or "")
+        cleaned_end = clean_data(self.cep_end or "")
+
+        if not cep.validate_cep(cleaned_start):
+            raise ValidationError(f"CEP inicial inválido (digite apenas números): {self.cep_start}")
+
+        if not cep.validate_cep(cleaned_end):
+            raise ValidationError(f"CEP final inválido (digite apenas números): {self.cep_end}")
+
+        if len(cleaned_start) != 8 or len(cleaned_end) != 8:
+            raise ValidationError("Os CEPs devem ter exatamente 8 dígitos.")
+
+        if cleaned_start > cleaned_end:
+            raise ValidationError("O CEP inicial deve ser menor ou igual ao CEP final.")
+
+        self.cep_start = cleaned_start
+        self.cep_end = cleaned_end
+
+    def __str__(self):
+        region_label = f"{self.region} | " if self.region else ""
+        return (
+            f"{region_label}CEP: {self.cep_start}-{self.cep_end} | "
+            f"Até {self.weight_limit}kg | Base: R$ {self.base_price} | "
+            f"+/kg: R$ {self.additional_price_per_kg} | {self.estimated_delivery_days}d úteis"
+        )
