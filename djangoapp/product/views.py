@@ -1,12 +1,21 @@
 from django.contrib.messages import constants as django_messages
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
+from django.http import JsonResponse
+
 from django.views.generic.list import ListView
 from django.views.generic.detail import DetailView
 from django.views import View
+
 from utils.mixins import MessageMixin
+from utils.validator.address import get_user_default_address
+from utils.validator.cep import validate_cep, clean_data
+
 from cart.service.cart import CartService
+from order.service.freight.factory import FreightFactory
 from . import models
+import json
 
 class ProductListView(ListView):
     model = models.Product
@@ -24,9 +33,124 @@ class DetailProduct(DetailView):
     context_object_name = 'product'
     slug_url_kwarg = 'slug'
 
-""" 
-    Cart functionality views: Add, Remove, Update Quantity, Update Selection, and Cart Detail.
-""" 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        product = self.object # acessa o produto atual do contexto
+        main_variation = product.get_main_variation # obtém a variação principal do produto
+        default_address = self._get_user_default_address() # obtém o endereço padrão do usuário logado, se houver
+        zip_code = default_address.zip_code if default_address else None # obtém o CEP do endereço padrão, se houver
+
+        context['main_variation'] = main_variation
+        context['default_address'] = default_address
+
+        # Calcula o frete inicial com base na variação principal e no CEP do endereço padrão do usuário, se disponível
+        context['initial_shipping'] = self._build_initial_shipping(product, zip_code)
+        return context
+
+    def _get_user_default_address(self):
+        """Busca o endereço padrão do usuário logado."""
+        if self.request.user.is_authenticated:
+            return get_user_default_address(self.request.user)
+        return None
+
+    @staticmethod
+    def _build_initial_shipping(product, zip_code: str | None) -> dict | None:
+        main_variation = product.get_main_variation
+        if not main_variation or not zip_code:
+            return None
+        
+        # payload para o cálculo do frete, considerando apenas a variação principal do produto
+        items = [
+            {
+                "weight": main_variation.weight,
+                "volumetric_weight": main_variation.volumetric_weight,
+                "quantity": 1,
+            }
+        ]
+
+        try:
+            service = FreightFactory.get_freight_service()
+            shipping_info = service.calculate_freight(items, zip_code)[0]
+        except ValidationError as e:
+            message = e.messages[0] if hasattr(e, "messages") else str(e)
+            return {"error": message}
+        
+        days = shipping_info.get("estimated_delivery_days")
+        days_label = f"{days} dia útil" if days == 1 else f"{days} dias úteis"
+
+        return {
+            "zip_code": shipping_info.get("destination_zip"),
+            "estimated_delivery_days": f"até {days_label}",
+            "freight_cost": shipping_info.get("freight"),
+        }
+ 
+class VariationFreightView(View):
+    def post(self, request, *args, **kwargs):
+        try:
+            payload = json.loads(request.body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse({"error": "JSON inválido."}, status=400)
+
+        variation_id = payload.get("variation_id")
+        if not variation_id:
+            return JsonResponse({"error": "Variação não informada."}, status=400)
+
+        try:
+            quantity = max(1, int(payload.get("quantity", 1)))
+        except (TypeError, ValueError):
+            return JsonResponse({"error": "Quantidade inválida."}, status=400)
+
+        zip_code = self._resolve_zip_code(request, payload.get("zip_code"))
+        if not zip_code:
+            return JsonResponse(
+                {"error": "CEP não disponível. Cadastre um endereço ou informe um CEP."},
+                status=400,
+            )
+
+        variation = get_object_or_404(models.Variation, pk=variation_id)
+        items = [
+            {
+                "weight": variation.weight,
+                "volumetric_weight": variation.volumetric_weight,
+                "quantity": quantity,
+            }
+        ]
+
+        try:
+            service = FreightFactory.get_freight_service()
+            result = service.calculate_freight(items, zip_code)[0]
+        except ValidationError as exc:
+            message = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+            return JsonResponse({"error": message}, status=400)
+
+        request.session["shipping_zip"] = result["destination_zip"]
+        days = result["estimated_delivery_days"]
+        days_label = f"{days} dia útil" if days == 1 else f"{days} dias úteis"
+
+        return JsonResponse(
+            {
+                "zip_code": result["destination_zip"],
+                "freight_cost": f"{result['freight']:.2f}",
+                "estimated_delivery_days": f"até {days_label}",
+            }
+        )
+    
+    @staticmethod
+    def _resolve_zip_code(request, payload_zip: str | None) -> str | None:
+        if payload_zip and validate_cep(payload_zip):
+            return payload_zip
+        
+        if request.user.is_authenticated:
+            default_address = get_user_default_address(request.user)
+            if default_address and default_address.zip_code and validate_cep(default_address.zip_code):
+                return clean_data(default_address.zip_code)
+        
+        session_zip = request.session.get("shipping_zip")
+        if session_zip and validate_cep(session_zip): 
+            return clean_data(session_zip)
+    
+        return None
+
 class CartDetailView(View):
     def get(self, request, *args, **kwargs):
         cart = CartService.get_cart_instance(request)

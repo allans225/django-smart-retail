@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from utils.validator import cep
 
 class Order(models.Model):
@@ -87,14 +88,8 @@ class ShippingTable(models.Model):
     def clean(self):
         super().clean()
 
-        cleaned_start = clean_data(self.cep_start or "")
-        cleaned_end = clean_data(self.cep_end or "")
-
-        if not cep.validate_cep(cleaned_start):
-            raise ValidationError(f"CEP inicial inválido (digite apenas números): {self.cep_start}")
-
-        if not cep.validate_cep(cleaned_end):
-            raise ValidationError(f"CEP final inválido (digite apenas números): {self.cep_end}")
+        cleaned_start = cep.clean_data(self.cep_start or "")
+        cleaned_end = cep.clean_data(self.cep_end or "")
 
         if len(cleaned_start) != 8 or len(cleaned_end) != 8:
             raise ValidationError("Os CEPs devem ter exatamente 8 dígitos.")

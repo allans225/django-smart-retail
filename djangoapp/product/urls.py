@@ -19,4 +19,5 @@ urlpatterns = [
 
     # Detalhe do Produto
     path('<slug:slug>/', views.DetailProduct.as_view(), name='detail'),
+    path('api/freight/variation/', views.VariationFreightView.as_view(), name="calculate_variation_freight")
 ]

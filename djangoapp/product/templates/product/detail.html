@@ -35,7 +35,8 @@
                                 data-price="{{ variation.price|price_filter }}"
                                 data-promo="{{ variation.promotional_price|price_filter }}"
                                 data-has-promo="{% if variation.promotional_price > 0 %}true{% else %}false{% endif %}"
-                                data-stock="{{ variation.stock }}">
+                                data-stock="{{ variation.stock }}"
+                            >
                         {% endwith %}
                     {% endfor %}
                 {% endwith %}
@@ -64,12 +65,12 @@
                 <div class="side-thumbnails-wrapper">
                     <div class="side-thumbnails">
                         {# A Capa do Produto deve ser sempre a primeira #}
-                        <img src="{{ product.cover_image.url }}" class="t-item active" onclick="changeFeatured(this)">
+                        <img src="{{ product.cover_image.url }}" class="t-item active" alt="{{ product.name }}">
 
                         {# Em seguida, a variação principal (selecionada) mostra suas imagens #}
                         {% with main_var=product.get_main_variation %}
                             {% for var_img in main_var.images.all %}
-                                <img src="{{ var_img.image.url }}" class="t-item" onclick="changeFeatured(this)">
+                                <img src="{{ var_img.image.url }}" class="t-item" alt="{{ product.name }} - {{ main_var.name }}">
                             {% endfor %}
                         {% endwith %}
                     </div>
@@ -103,16 +104,52 @@
                     {% endwith %}
                 </div>
                  
-                <div class="action-block">
-                    <button class="btn-primary"><span>Comprar Agora</span></button>
+                <div class="action-block buy-block">
+                    <button class="btn-primary btn-buy-now">
+                        <span>Comprar Agora</span>
+                    </button>
                 </div>
 
-                <div class="action-block">
+                <div class="action-block add-cart-block">
                     <input type="hidden" id="url-add-cart" value="{% url 'product:add_to_cart' %}">
                     {% csrf_token %} 
                     <button class="btn-secondary btn-add-to-cart">
                         <img src="{% static 'assets/img/icons/add_shopping_cart.svg' %}" alt="Cart Add Icon" class="cart-img"> 
                         <span>Adicionar ao Carrinho</span>
+                    </button>
+                </div>
+
+                <div class="shipping-info-block" id="shipping-box" data-freight-url="{% url 'product:calculate_variation_freight' %}">
+                    <div class="shipping-icon">
+                        <img src="{% static 'assets/img/icons/local_shipping.svg' %}" alt="Shipping Icon" class="shipping-img">
+                    </div>
+
+                    <div class="shipping-details" id="shipping-details">
+                        {% if initial_shipping.zip_code %}
+                            <strong class="shipping-title">Frete e Prazo de entrega</strong>
+                            <span class="shipping-line">Frete:
+                                <span id="display-shipping-cost">
+                                    {% if initial_shipping.freight_cost is not None %}{{ initial_shipping.freight_cost|price_filter }}{% else %}--{% endif %}
+                                </span>
+                            </span>
+                            <span class="shipping-line">Prazo:
+                                <span id="display-shipping-deadline">
+                                    {{ initial_shipping.estimated_delivery_days|default:"Informe o CEP" }}
+                                </span>
+                            </span>
+                        {% else %}
+                            <p class="shipping-line shipping-prompt">
+                                Calcule o valor de <strong>frete</strong> e o <strong>prazo de entrega</strong> para o seu CEP
+                            </p>
+                        {% endif %}
+                    </div>
+
+                    <button type="button" class="btn-shipping-modal text-blue" id="open-shipping-modal">
+                        {% if initial_shipping.zip_code %}
+                            Mais<br>informações
+                        {% else %}
+                            Calcular
+                        {% endif %}
                     </button>
                 </div>
             </div>

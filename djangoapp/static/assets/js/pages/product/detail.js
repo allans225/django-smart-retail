@@ -1,3 +1,4 @@
+import { ShippingAPI } from '../../modules/api/shipping.js';
 import { CartAPI } from '../../modules/api/cart.js';
 
 /*
@@ -44,6 +45,16 @@ const DetailUI = {
         }
     },
 
+    // Helper para destacar a miniatura ativa e atualizar a imagem principal
+    setActiveThumbnail(thumbElement) {
+        const featuredImg = document.querySelector('.featured-image img');
+        if (!featuredImg || !thumbElement) return;
+
+        featuredImg.src = thumbElement.src;
+        document.querySelectorAll('.t-item').forEach(t => t.classList.remove('active'));
+        thumbElement.classList.add('active');
+    },
+
     updateGallery(images) {
         const featuredImg = document.querySelector('.featured-image img');
         const thumbnailsContainer = document.querySelector('.side-thumbnails');
@@ -59,15 +70,17 @@ const DetailUI = {
             const thumb = document.createElement('img');
             thumb.src = url;
             thumb.className = `t-item ${index === 0 ? 'active' : ''}`; // A primeira miniatura é marcada como ativa
-            // Evento para trocar a imagem principal ao clicar na miniatura
-            thumb.addEventListener('click', () => {
-                featuredImg.src = url;
-                document.querySelectorAll('.t-item').forEach(t => t.classList.remove('active'));
-                thumb.classList.add('active');
-            });
             thumbnailsContainer.appendChild(thumb); // Adiciona a miniatura ao container
         });
-    }   
+    }, 
+    
+    updateShipping(cost, deadlineText) {
+        const costEl = document.getElementById('display-shipping-cost');
+        const deadLineEl = document.getElementById('display-shipping-deadline');
+
+        if (costEl && cost !== undefined && cost !== null) costEl.innerText = formatMoney(cost);
+        if (deadLineEl && deadlineText) deadLineEl.innerText = deadlineText; 
+    },
 }
 
 /*
@@ -101,6 +114,10 @@ const DetailActions = {
             fullGallery = fullGallery.concat(variationImagesData.split(',').filter(url => url.trim() !== ""));
         }
         DetailUI.updateGallery(fullGallery);
+
+        const variationId = element.dataset.id;
+        const currentQty = document.getElementById('product-qty')?.value || 1;
+        this.handleUpdateFreightAndDeadline(variationId, currentQty);
     },
 
     async handleAddToCart() {
@@ -132,12 +149,28 @@ const DetailActions = {
                 : error.message || 'Falha na comunicação com o servidor.';
             showAlert(errorMsg, error.tags || 'alert-danger');
         }
+    },
+
+    async handleUpdateFreightAndDeadline(variationId, currentQty) {
+        const freightUrl = document.getElementById('shipping-box')?.dataset.freightUrl;
+        if (!freightUrl || !variationId) return;
+
+        try {
+            const data = await ShippingAPI.updateFreightandDeadline(variationId, currentQty, freightUrl);
+            DetailUI.updateShipping(data.freight_cost, data.estimated_delivery_days);
+        } catch (error) {
+            const errorMsg = error.status === 404
+                ? 'Rota não encontrada (404). Verifique as URLs.'
+                : error.message || 'Falha na comunicação com o servidor.';
+            console.log(errorMsg);
+        }
     }
 };
 
 const init = () => {
     const addToCartBtn = document.querySelector('.btn-add-to-cart');
     const variationList = document.querySelector('.variation-list');
+    const thumbnailContainer = document.querySelector('.side-thumbnails');
 
     if (addToCartBtn) {
         addToCartBtn.addEventListener('click', (e) => {
@@ -151,6 +184,13 @@ const init = () => {
         variationList.addEventListener('click', e => {
             const clickedItem = e.target.closest('.v-item');
             if (clickedItem) DetailActions.selectVariation(clickedItem);
+        });
+    }
+
+    if (thumbnailContainer) {
+        thumbnailContainer.addEventListener('click', e => {
+            const clickedThumb = e.target.closest('.t-item');
+            if (clickedThumb) DetailUI.setActiveThumbnail(clickedThumb);
         });
     }
 };

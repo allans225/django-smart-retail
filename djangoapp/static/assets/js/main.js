@@ -120,6 +120,9 @@ window.changeQty = (steps) =>{
 };
 
 window.formatMoney = (value) => {
+    const number = typeof value == 'string' ? Number(value.replace(',', '.')) : Number(value);
+    if (Number.isNaN(number)) return 'R$ 0,00';
+    
     return new Intl.NumberFormat('pt-BR', {
         style: 'currency',
         currency: 'BRL'

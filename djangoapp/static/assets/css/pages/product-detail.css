@@ -27,17 +27,20 @@
             .gallery-main-block { grid-area: gallery; display: flex; gap: 5px; }
             .gallery-info-action-grid {
                 display: grid;
-                gap: 15px;
+                gap: 5px;
                 grid-template-areas: 
                     "thumbnails featured featured"
-                    "buy-btn add-btn prices";
+                    "buy-btn    add-btn  prices"
+                    "shipping   shipping shipping";
                 grid-template-columns: 1fr 1fr 1.3fr;
+                align-items: stretch;
             }
             .side-thumbnails-wrapper { grid-area: thumbnails; display: flex; flex-direction: column; }
             .featured-wrapper { grid-area: featured; display: flex; align-items: center; justify-content: center; }
             .prices-block { grid-area: prices; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-            .action-block { grid-area: buy-btn;}
-            .action-block:last-child { grid-area: add-btn;}
+            .buy-block { grid-area: buy-btn; display: flex; }
+            .add-cart-block { grid-area: add-btn; display: flex; }
+            .shipping-block { grid-area: shipping; display: flex; align-items: center; justify-content: center; }
         /* Fim - Definição das áreas dentro de gallery-main-block */
 
     .full-desc-block { grid-area: full-desc; }
@@ -156,10 +159,65 @@
 
 .featured-image img { max-width: 100%; height: auto; }
 
-.prices-block { background-color: var(--cl-blue-light); border-radius: 5px; padding: 8px; }
+.prices-block { background-color: var(--cl-blue-light); border-radius: 5px; padding: 6px; }
 
 .old-price { text-decoration: line-through; color: var(--cl-green); font-size: 1.5rem; }
 .current-price { color: var(--cl-green); font-size: 2rem; font-weight: 700; }
+
+.shipping-info-block {
+    grid-area: shipping;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 14px;
+    background-color: #f8f9fa;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-top: 2px;
+}
+
+.shipping-icon {
+    color: #1f2933;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.shipping-details {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+}
+
+.shipping-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #222222;
+}
+
+.shipping-line {
+    font-size: 0.8rem;
+    color: #4a4a4a;
+    line-height: 1.3;
+}
+
+.btn-shipping-modal {
+    background: none;
+    border: none;
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    padding: 4px 6px;
+    transition: opacity 0.2s ease;
+}
+
+.btn-shipping-modal:hover {
+    text-decoration: underline;
+    opacity: 0.85;
+}
 
 .text-blue { color: var(--cl-blue); }
 .text-red { color: var(--cl-red); }
